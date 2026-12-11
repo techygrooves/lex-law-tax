@@ -86,3 +86,9 @@ window.siteConfig.googleRating = "5.0";
    events sent, and the privacy policy's analytics section stops applying.
    Anything measured here is described in /privacy-policy/. */
 window.siteConfig.analyticsId = "G-WESK6RHJFG";
+
+/* Google Ads tag ID. tools/build-pages.js writes the Google tag for it
+   immediately after <head> on every page, generated or hand-committed.
+   Setting this to "" removes the tag from every page on the next build.
+   What it collects is described in /privacy-policy/. */
+window.siteConfig.googleAdsId = "AW-18540380316";

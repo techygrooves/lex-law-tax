@@ -99,6 +99,10 @@ const FAQS = loadData("src/data/faqs.js", "siteFaqs");
    written down once. Empty or missing means no tag is emitted at all. */
 const SITE_CONFIG = loadData("assets/js/site-config.js", "siteConfig");
 const ANALYTICS_ID = String(SITE_CONFIG.analyticsId || "").trim();
+const ADS_ID = String(SITE_CONFIG.googleAdsId || "").trim();
+if (ADS_ID && !/^AW-[0-9]+$/.test(ADS_ID)) {
+  throw new Error("googleAdsId does not look like a Google Ads ID: " + ADS_ID);
+}
 if (ANALYTICS_ID && !/^G-[A-Z0-9]+$/.test(ANALYTICS_ID)) {
   throw new Error("analyticsId does not look like a GA4 measurement ID: " + ANALYTICS_ID);
 }
@@ -1018,6 +1022,24 @@ function analyticsTag() {
 `;
 }
 
+/* Google Ads tag, placed immediately after <head> on every page, in the
+   form Google supplied. It is loaded from gtm.js, so it runs as a
+   container: the AW destination is set up on page load by the tag itself,
+   which is why there is no gtag('config') line. It shares dataLayer with
+   the Analytics tag further down the head; both define gtag() the same
+   way, so neither breaks the other. Hand-committed pages get the same
+   tag from adsTagInto() below. */
+const ADS_TAG = ADS_ID
+  ? `<!-- Google tag -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=${ADS_ID}"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+`
+  : "";
+
 function page(o) {
   const P = "../".repeat(o.depth);
   const robots = o.noindex ? '  <meta name="robots" content="noindex,follow">\n' : "";
@@ -1081,7 +1103,7 @@ function page(o) {
   return `<!DOCTYPE html>
 <html lang="en-IN" class="no-js" data-base="${P}">
 <head>
-  <meta charset="utf-8">
+${ADS_TAG}  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(o.title)}</title>
   <meta name="description" content="${esc(o.description)}">
@@ -3832,22 +3854,32 @@ files["privacy-policy/index.html"] = page({
         which ways of getting in touch people actually use: clicking a telephone
         number, a WhatsApp link or an email address; opening the firm's Google
         Business Profile or the directions link; and starting or sending the
-        enquiry form on the home page. What is recorded is that the action happened
-        and on which page, not what you typed. The contents of the enquiry form are
-        never sent to Google.
+        enquiry form on the home page. What the analytics script records is that the
+        action happened and on which page, not what you typed.
       </p>
       <p>
-        There is no advertising code, no advertising pixel and no profiling for
-        advertising purposes on this website, and nothing collected here is sold or
-        used to build a profile of you.
+        <strong>This website also uses the Google Ads tag.</strong> It is loaded on
+        every page so that the firm can measure whether visits and enquiries came
+        from its advertisements on Google. It sends Google the page you are on, how
+        you arrived at it, your IP address and information about your browser and
+        device, and it records actions such as clicking links, scrolling and
+        submitting a form. When a form is submitted, the tag can detect an email
+        address, telephone number or postal address entered in it and send it to
+        Google in hashed form &mdash; converted into a code rather than sent as
+        text &mdash; so that the visit can be matched to an advertisement.
+        Depending on the settings of the firm&rsquo;s Google Ads account, Google may
+        also use this information to show the firm&rsquo;s advertisements to people
+        who have visited the site. Google processes it under its own terms and
+        privacy policy. The firm does not sell anything collected here.
       </p>
 
       <h2 id="cookies">Cookies and browser storage</h2>
       <p>
         Google Analytics sets cookies in your browser so that repeat visits from the
         same browser can be recognised and counted as one visitor rather than many.
-        Those cookies are used for measurement. They are not used for advertising,
-        and the firm sets no cookie of its own for any purpose.
+        The Google Ads tag also sets cookies, which are used to measure the results
+        of the firm&rsquo;s advertisements and may be used for advertising. The firm
+        sets no cookie of its own for any purpose.
       </p>
       <p>
         You can refuse or delete them in your browser's settings, or install
@@ -3856,7 +3888,7 @@ files["privacy-policy/index.html"] = page({
         measurement scripts by default, will simply not be counted.
       </p>
       <p>
-        Beyond those analytics cookies, the website stores nothing in your browser:
+        Beyond those Google cookies, the website stores nothing in your browser:
         it uses no local storage, session storage or cookie of its own.
       </p>
 
@@ -3917,8 +3949,8 @@ files["privacy-policy/index.html"] = page({
       <ul>
         <li>You can use the site without submitting anything. Nothing on it requires you to identify yourself.</li>
         <li>You can contact the office by telephone instead of in writing, if you prefer not to send anything electronically.</li>
-        <li>You can block third-party requests in your browser; the site remains readable without the photographs and the web fonts, and blocking them also stops the analytics script from loading.</li>
-        <li>You can refuse or delete the analytics cookies in your browser's settings, or install Google's opt-out add-on, without affecting how the site works.</li>
+        <li>You can block third-party requests in your browser; the site remains readable without the photographs and the web fonts, and blocking them also stops the analytics and advertising scripts from loading.</li>
+        <li>You can refuse or delete the Google cookies in your browser's settings, install Google's opt-out add-on for Analytics, and control personalised advertising in your Google account's ad settings, without affecting how the site works.</li>
         <li>You can ask that information you have sent be corrected or deleted, as described above.</li>
       </ul>
 
@@ -4925,6 +4957,15 @@ function refreshAssetVersions(html) {
     .replace(/(assets\/js\/site\.min\.js)(\?v=[0-9a-f]+)?"/g, "$1?v=" + JS_VERSION + '"');
 }
 
+/* Authored pages carry their own <head>, so they get the Google Ads tag
+   here: inserted immediately after <head> if it is not already there, and
+   never twice. Running the build again changes nothing. */
+function adsTagInto(html) {
+  if (!ADS_TAG) return html;
+  if (html.indexOf("gtm.js?id=" + ADS_ID) !== -1) return html;
+  return html.replace(/<head>\n?/, (m) => "<head>\n" + ADS_TAG);
+}
+
 /* Authored pages are not in `files`, because their article bodies are not
    generated. Only confirmed contact metadata, firm article attribution and
    asset versions are refreshed below. They
@@ -4956,9 +4997,9 @@ authoredPaths.forEach((rel) => {
     );
   }
   const original = fs.readFileSync(target, "utf8");
-  authoredPages[rel] = refreshAssetVersions(
+  authoredPages[rel] = adsTagInto(refreshAssetVersions(
     articleAttribution(renderConfig(original, SITE_CONFIG, CONFIG_TOKENS), FIRM)
-  );
+  ));
   if (authoredPages[rel] !== original) fs.writeFileSync(target, authoredPages[rel], "utf8");
 });
 

@@ -99,6 +99,10 @@ const FAQS = loadData("src/data/faqs.js", "siteFaqs");
    written down once. Empty or missing means no tag is emitted at all. */
 const SITE_CONFIG = loadData("assets/js/site-config.js", "siteConfig");
 const ANALYTICS_ID = String(SITE_CONFIG.analyticsId || "").trim();
+const ADS_ID = String(SITE_CONFIG.googleAdsId || "").trim();
+if (ADS_ID && !/^AW-[0-9]+$/.test(ADS_ID)) {
+  throw new Error("googleAdsId does not look like a Google Ads ID: " + ADS_ID);
+}
 if (ANALYTICS_ID && !/^G-[A-Z0-9]+$/.test(ANALYTICS_ID)) {
   throw new Error("analyticsId does not look like a GA4 measurement ID: " + ANALYTICS_ID);
 }
@@ -1018,6 +1022,24 @@ function analyticsTag() {
 `;
 }
 
+/* Google Ads tag, placed immediately after <head> on every page, in the
+   form Google supplied. It is loaded from gtm.js, so it runs as a
+   container: the AW destination is set up on page load by the tag itself,
+   which is why there is no gtag('config') line. It shares dataLayer with
+   the Analytics tag further down the head; both define gtag() the same
+   way, so neither breaks the other. Hand-committed pages get the same
+   tag from adsTagInto() below. */
+const ADS_TAG = ADS_ID
+  ? `<!-- Google tag -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=${ADS_ID}"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+`
+  : "";
+
 function page(o) {
   const P = "../".repeat(o.depth);
   const robots = o.noindex ? '  <meta name="robots" content="noindex,follow">\n' : "";
@@ -1081,7 +1103,7 @@ function page(o) {
   return `<!DOCTYPE html>
 <html lang="en-IN" class="no-js" data-base="${P}">
 <head>
-  <meta charset="utf-8">
+${ADS_TAG}  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(o.title)}</title>
   <meta name="description" content="${esc(o.description)}">
@@ -4925,6 +4947,15 @@ function refreshAssetVersions(html) {
     .replace(/(assets\/js\/site\.min\.js)(\?v=[0-9a-f]+)?"/g, "$1?v=" + JS_VERSION + '"');
 }
 
+/* Authored pages carry their own <head>, so they get the Google Ads tag
+   here: inserted immediately after <head> if it is not already there, and
+   never twice. Running the build again changes nothing. */
+function adsTagInto(html) {
+  if (!ADS_TAG) return html;
+  if (html.indexOf("gtm.js?id=" + ADS_ID) !== -1) return html;
+  return html.replace(/<head>\n?/, (m) => "<head>\n" + ADS_TAG);
+}
+
 /* Authored pages are not in `files`, because their article bodies are not
    generated. Only confirmed contact metadata, firm article attribution and
    asset versions are refreshed below. They
@@ -4956,9 +4987,9 @@ authoredPaths.forEach((rel) => {
     );
   }
   const original = fs.readFileSync(target, "utf8");
-  authoredPages[rel] = refreshAssetVersions(
+  authoredPages[rel] = adsTagInto(refreshAssetVersions(
     articleAttribution(renderConfig(original, SITE_CONFIG, CONFIG_TOKENS), FIRM)
-  );
+  ));
   if (authoredPages[rel] !== original) fs.writeFileSync(target, authoredPages[rel], "utf8");
 });
 

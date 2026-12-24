@@ -3998,6 +3998,54 @@ ${NAV.map(([, label, href]) => `          <li><a href="${href}">${label}</a></li
   </section>`
 });
 
+/* --- Thank-you page --------------------------------------------------------------
+   Where the enquiry forms send a visitor once Formspree has confirmed the
+   enquiry arrived (site.js, initFormRedirect). Google Ads counts a visit to
+   this page as a lead conversion ("URL contains thank-you"), so only a
+   confirmed submission should land here: it is not linked from anywhere
+   else, and it carries noindex so it stays out of search and the sitemap. */
+
+files["thank-you/index.html"] = page({
+  depth: 1,
+  noindex: true,
+  cta: false,
+  canonical: "/thank-you/",
+  title: "Enquiry Received | " + FIRM,
+  description: "Your enquiry has been sent to " + FIRM + ", Lucknow.",
+  body:
+    pageHeader("../", {
+      title: "Thank You &mdash; Your Enquiry Has Been Sent",
+      lead: "Your enquiry has reached the office of " + FIRM + " in Lucknow.",
+      trail: [{ label: "Home", href: "index.html" }, { label: "Enquiry received" }]
+    }) +
+    `
+
+  <section class="section" aria-labelledby="next-title">
+    <div class="container container--reading prose">
+      <h2 id="next-title">What happens next</h2>
+      <ul>
+        <li>The office reads every enquiry and replies using the contact details you gave, by the method you chose where the form asked for one.</li>
+        <li>If your matter is urgent, call the office on
+          <a data-config="phone" data-config-role="tel" data-pending-label="the office telephone"><span data-config-slot>the office telephone</span></a>
+          or send a WhatsApp message to
+          <a data-config="whatsapp" data-config-role="whatsapp" data-pending-label="the office WhatsApp number"><span data-config-slot>the office WhatsApp number</span></a>.</li>
+        <li>Keep any notice, order or document your enquiry mentions; you may be asked for it. Please do not send confidential documents through this website.</li>
+      </ul>
+      <div class="disclaimer-note">
+        <p>
+          Sending an enquiry does not create an advocate&ndash;client relationship.
+          A relationship arises only when the firm has agreed to act in a matter and
+          that has been confirmed between the firm and you.
+        </p>
+      </div>
+      <p class="cluster">
+        ${btnPrimary("Back to the home page", "../index.html")}
+        ${btnSecondary("Read the legal guides", "../legal-guides/index.html")}
+      </p>
+    </div>
+  </section>`
+});
+
 /* --- Component preview ---------------------------------------------------------------------- */
 
 const SWATCHES = [

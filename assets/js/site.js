@@ -806,6 +806,61 @@
         event.preventDefault();
       });
     });
+
+    initFormRedirect();
+  }
+
+  /* After an enquiry is sent, take the visitor to /thank-you/ on this
+     site instead of Formspree's own page. Google Ads counts a visit to
+     that page as a lead, so the visitor is moved there only once Formspree
+     has confirmed the enquiry arrived.
+
+     The form keeps its ordinary action, so without JavaScript it posts to
+     Formspree exactly as before. With JavaScript it is sent in the
+     background; if that fails for any reason (network, a Formspree
+     error, a check it wants the visitor to complete), the form is then
+     submitted the ordinary way, so an enquiry is never lost. The browser's
+     own validation still runs first: this only sees a submit that the
+     required fields and the consent box have already allowed. */
+  function initFormRedirect() {
+    if (!window.fetch || !window.FormData) return;
+
+    $$('form[action*="formspree.io/f/"]').forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        if (form.getAttribute("data-form-state") === "pending") return;
+        event.preventDefault();
+        if (form.hasAttribute("data-sending")) return;
+
+        var button = $('[type="submit"]', form);
+        var label = button ? button.textContent : "";
+        form.setAttribute("data-sending", "");
+        form.setAttribute("aria-busy", "true");
+        if (button) {
+          button.disabled = true;
+          button.textContent = "Sending\u2026";
+        }
+
+        function fallBack() {
+          form.removeAttribute("data-sending");
+          form.removeAttribute("aria-busy");
+          if (button) {
+            button.disabled = false;
+            button.textContent = label;
+          }
+          /* Native submit: does not fire this listener again. */
+          HTMLFormElement.prototype.submit.call(form);
+        }
+
+        window.fetch(form.getAttribute("action"), {
+          method: "POST",
+          body: new FormData(form),
+          headers: { Accept: "application/json" }
+        }).then(function (response) {
+          if (!response.ok) throw new Error("Formspree " + response.status);
+          window.location.assign(resolvePath("thank-you/index.html"));
+        }).catch(fallBack);
+      });
+    });
   }
 
   /* ---------------------------------------------------------------
